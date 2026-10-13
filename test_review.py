@@ -1,7 +1,10 @@
+import argparse
 import asyncio
 from pathlib import Path
 
-from review import is_reviewable, make_read_guard
+import pytest
+
+from review import is_reviewable, make_read_guard, positive_float, positive_int
 
 ROOT = Path(__file__).parent.resolve()
 ALLOWED = {"review.py"}
@@ -43,6 +46,23 @@ def test_denies_call_without_path():
 
 def test_filters_files():
     assert is_reviewable(Path("app.py"))
+    assert is_reviewable(Path("src/app.py"))
     assert not is_reviewable(Path(".env"))
     assert not is_reviewable(Path("my_secret.py"))
     assert not is_reviewable(Path("photo.png"))
+
+
+def test_filters_sensitive_folders():
+    assert not is_reviewable(Path("secrets/config.yaml"))
+    assert not is_reviewable(Path("credentials/settings.py"))
+
+
+def test_positive_numbers():
+    assert positive_int("5") == 5
+    assert positive_float("0.25") == 0.25
+    for bad in ["0", "-1"]:
+        with pytest.raises(argparse.ArgumentTypeError):
+            positive_int(bad)
+    for bad in ["0", "-0.5", "nan"]:
+        with pytest.raises(argparse.ArgumentTypeError):
+            positive_float(bad)
