@@ -23,6 +23,8 @@ SOURCE_EXTENSIONS = {
 
 SENSITIVE_PATTERNS = [".env*", "*.pem", "*.key", "id_rsa*", "*secret*", "*credential*"]
 
+MODELS = ["sonnet", "opus"]
+
 SYSTEM_PROMPT = """You are an experienced code reviewer.
 Review only the files listed in the user's message and find real problems:
 bugs, security issues, unclear code. Skip nitpicks.
@@ -76,7 +78,7 @@ def make_read_guard(root, allowed_files):
     return guard
 
 
-async def review(root, max_turns, max_budget):
+async def review(root, model, max_turns, max_budget):
     files = list_project_files(root)
     if not files:
         print("Review failed: no files to review", file=sys.stderr)
@@ -89,7 +91,7 @@ async def review(root, max_turns, max_budget):
         system_prompt=SYSTEM_PROMPT,
         tools=["Read"],
         allowed_tools=["Read"],
-        model="sonnet",
+        model=model,
         max_turns=max_turns,
         max_budget_usd=max_budget,
         hooks={"PreToolUse": [HookMatcher(matcher="Read", hooks=[make_read_guard(root, set(files))])]},
@@ -110,7 +112,7 @@ async def review(root, max_turns, max_budget):
 
     cost = result.total_cost_usd
     cost_str = f"${cost:.3f}" if cost is not None else "n/a"
-    footer = f"Turns: {result.num_turns}, cost estimate: {cost_str}"
+    footer = f"Model: {model}, turns: {result.num_turns}, cost estimate: {cost_str}"
 
     if result.is_error or result.result is None:
         print(f"Review failed: {result.subtype}", file=sys.stderr)
@@ -140,6 +142,7 @@ def positive_float(value):
 def main():
     parser = argparse.ArgumentParser(description="AI code review agent")
     parser.add_argument("path", help="folder to review")
+    parser.add_argument("--model", choices=MODELS, default="sonnet")
     parser.add_argument("--max-turns", type=positive_int, default=20)
     parser.add_argument("--max-budget", type=positive_float, default=0.5, help="spending cap in USD")
     args = parser.parse_args()
@@ -148,7 +151,7 @@ def main():
     if not root.is_dir():
         sys.exit(f"Not a folder: {args.path}")
 
-    sys.exit(asyncio.run(review(root, args.max_turns, args.max_budget)))
+    sys.exit(asyncio.run(review(root, args.model, args.max_turns, args.max_budget)))
 
 
 if __name__ == "__main__":
