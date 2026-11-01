@@ -78,6 +78,21 @@ def make_read_guard(root, allowed_files):
     return guard
 
 
+def build_options(root, files, model, max_turns, max_budget):
+    return ClaudeAgentOptions(
+        cwd=str(root),
+        system_prompt=SYSTEM_PROMPT,
+        tools=["Read"],
+        allowed_tools=["Read"],
+        model=model,
+        max_turns=max_turns,
+        max_budget_usd=max_budget,
+        setting_sources=[],
+        strict_mcp_config=True,
+        hooks={"PreToolUse": [HookMatcher(matcher="Read", hooks=[make_read_guard(root, set(files))])]},
+    )
+
+
 async def review(root, model, max_turns, max_budget):
     files = list_project_files(root)
     if not files:
@@ -86,16 +101,7 @@ async def review(root, model, max_turns, max_budget):
 
     prompt = "Review these files:\n" + "\n".join(files)
 
-    options = ClaudeAgentOptions(
-        cwd=str(root),
-        system_prompt=SYSTEM_PROMPT,
-        tools=["Read"],
-        allowed_tools=["Read"],
-        model=model,
-        max_turns=max_turns,
-        max_budget_usd=max_budget,
-        hooks={"PreToolUse": [HookMatcher(matcher="Read", hooks=[make_read_guard(root, set(files))])]},
-    )
+    options = build_options(root, files, model, max_turns, max_budget)
 
     result = None
     try:

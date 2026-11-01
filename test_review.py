@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from review import is_reviewable, make_read_guard, positive_float, positive_int
+from review import build_options, is_reviewable, make_read_guard, positive_float, positive_int
 
 ROOT = Path(__file__).parent.resolve()
 ALLOWED = {"review.py"}
@@ -66,3 +66,11 @@ def test_positive_numbers():
     for bad in ["0", "-0.5", "nan"]:
         with pytest.raises(argparse.ArgumentTypeError):
             positive_float(bad)
+
+
+def test_options_are_isolated_from_account_settings():
+    options = build_options(ROOT, ["review.py"], "sonnet", 20, 0.5)
+    assert options.setting_sources == []
+    assert options.strict_mcp_config is True
+    assert options.mcp_servers == {}
+    assert options.tools == ["Read"]
