@@ -110,6 +110,11 @@ async def review(root, model, max_turns, max_budget):
                 result = message
     except ClaudeSDKError as error:
         print(f"Review failed: {error}", file=sys.stderr)
+        if "authenticate" in str(error).lower():
+            print(
+                "Hint: log in with `claude` and then /login, or set ANTHROPIC_API_KEY.",
+                file=sys.stderr,
+            )
         return 1
 
     if result is None:
@@ -145,7 +150,16 @@ def positive_float(value):
     return number
 
 
+def use_utf8_output():
+    # Windows consoles default to a legacy code page, which garbles or crashes on
+    # characters the model often uses (dashes, arrows, emoji).
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+
 def main():
+    use_utf8_output()
     parser = argparse.ArgumentParser(description="AI code review agent")
     parser.add_argument("path", help="folder to review")
     parser.add_argument("--model", choices=MODELS, default="sonnet")
